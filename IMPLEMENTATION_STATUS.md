@@ -85,3 +85,9 @@ Review preview on 11 December 2026: http://127.0.0.1:3008 with the live API at h
 - Final production build and TypeScript checks passed. All seven Edge integration tests passed in 2.2 minutes using software WebGL. Guest analysis exercised CIF upload, diffraction, fitting a synthetic peak, plot navigation, five executed investigation events and JSON export. All 50 Python regression tests passed in 22.12 seconds with six existing dependency deprecation warnings.
 - Screenshots are in `apps/web/artifacts`, named by route, theme and viewport width (for example, `workbench-light-1440.png` and `landing-dark-390.png`). Browser coverage used Edge on Windows with simulated viewport dimensions. Physical phone and assistive-technology testing remain open.
 - Live account verification still requires the Supabase setup in README.md. Guest access is available on the account screen. The scientific engines were unchanged during the UI milestone. Further development is paused for personal design review.
+
+## Dedicated laboratory routes (partial implementation)
+
+The eight observatory destinations now have independent URLs. Crystal and Metrology share the existing workbench implementation and expose different workflows. The legacy /lab entry remains available. The crystal viewer supports site picking, fractional coordinates from the inverse lattice matrix, and direct two-, three- and four-site measurements.
+
+Quantum, Spectra, Defect, Dimension, Inference and Knowledge each expose one parameterized foundation model with plotted samples and JSON export. Advanced models, instrument validation, a shared evidence store, periodic measurements, complete site metadata, route-backed tool tabs and deployment verification remain outstanding.

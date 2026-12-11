@@ -38,11 +38,13 @@ test("observatory renders WebGL and switches both themes", async ({ page }) => {
   await page.mouse.wheel(0, -250);
   await expect.poll(async () => (await canvas.screenshot()).equals(resetFrame)).toBe(false);
   await page.getByRole("button", { name: "Reset view" }).click();
-  await page.getByRole("button", { name: /01 Crystal/ }).focus();
+  await page.getByRole("link", { name: /01 Crystal/ }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("link", { name: /Open Crystal/ })).toHaveAttribute("href", "/lab");
-  await page.getByRole("button", { name: /04 Metrology/ }).click();
-  await expect(page.getByRole("link", { name: /Open Metrology/ })).toHaveAttribute("href", "/lab#xrd");
+  await expect(page).toHaveURL(/laboratory\/crystal$/);
+  await page.getByRole("link",{name:"Observatory",exact:true}).click();
+  await page.getByRole("link", { name: /04 Metrology/ }).click();
+  await expect(page).toHaveURL(/laboratory\/metrology$/);
+  await page.getByRole("link",{name:"Observatory",exact:true}).click();
   await page.getByRole("button", { name: /00 Overview/ }).click();
   await appearance.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

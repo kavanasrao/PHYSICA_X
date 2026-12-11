@@ -76,12 +76,12 @@ code { font-family:"IBM Plex Mono",monospace; font-size:.86rem; }
   overflow:auto; margin:.8rem auto 0; padding:.42rem; background:var(--surface);
   border:1px solid var(--border); border-radius:10px; box-shadow:inset 0 2px 5px #0004;
 }
-.orbit-dock button {
+.orbit-dock :is(button,a) {
   flex:none; padding:.65rem .72rem; box-shadow:inset 0 1px 6px #0004; text-transform:uppercase;
   letter-spacing:.055em; color:var(--muted); font:.76rem/1.4 "IBM Plex Mono",monospace;
 }
-.orbit-dock button span { color:var(--accent); margin-right:.25em; }
-.orbit-dock button[aria-pressed="true"] { color:var(--text); background:var(--raised); border-color:var(--accent); box-shadow:inset 0 -2px var(--gold); }
+.orbit-dock :is(button,a) span { color:var(--accent); margin-right:.25em; }
+.orbit-dock :is(button,a)[aria-pressed="true"] { color:var(--text); background:var(--raised); border-color:var(--accent); box-shadow:inset 0 -2px var(--gold); }
 @media(max-width:550px) {
   .orbit-stage { margin-top:.8rem; min-height:400px; }
   .orbit-detail { width:100%; }

@@ -2,12 +2,15 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { laboratories } from "./laboratories";
 
 const Scene = dynamic(() => import("./scene"), { ssr: false });
 
 export default function Observatory() {
+  const router = useRouter();
+  function open(index: number) { if (index) router.push("/laboratory/" + laboratories[index-1].name.toLowerCase()); else setSelected(0); }
   const [selected, setSelected] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reset, setReset] = useState(0);
@@ -16,7 +19,7 @@ export default function Observatory() {
   return <section className="observatory" aria-label="Laboratory observatory">
     <div className="observatory-heading">
       <h1>Making the invisible physics visible.</h1>
-      <div className="row"><Link className="button primary" href="/lab">Enter the Laboratory</Link>
+      <div className="row"><Link className="button primary" href="/laboratory/crystal">Enter the Laboratory</Link>
         <a href="#method">Explore the science</a></div>
     </div>
     <div className="orbit-stage">
@@ -28,13 +31,13 @@ export default function Observatory() {
           const phase = i * Math.PI / 4;
           const x = 320 + 258 * Math.cos(phase);
           const y = 200 + 137 * Math.sin(phase);
-          return <g key={item.name} transform={'translate(' + x + ' ' + y + ')'}>
+          return <g onClick={() => open(i + 1)} style={{cursor:"pointer"}} key={item.name} transform={'translate(' + x + ' ' + y + ')'}>
             <circle r="20" fill="var(--surface)" stroke="var(--gold)"/>
             <text fill="var(--text)" textAnchor="middle" dominantBaseline="central">{i + 1}</text>
           </g>;
         })}
       </svg>}
-      <Scene selected={selected} onSelect={setSelected} paused={paused} reset={reset} onReady={setWebgl} />
+      <Scene selected={selected} onSelect={open} paused={paused} reset={reset} onReady={setWebgl} />
       <div className="orbit-actions row">
         {webgl && <><button onClick={() => setPaused(value => !value)}>{paused ? "Resume orbit" : "Pause orbit"}</button>
           <button onClick={() => { setSelected(0); setReset(value => value + 1); }}>Reset view</button></>}
@@ -47,9 +50,9 @@ export default function Observatory() {
     </div>
     <nav className="orbit-dock" aria-label="Laboratories">
       <button aria-pressed={selected === 0} onClick={() => setSelected(0)}><span>00</span> Overview</button>
-      {laboratories.map((item, i) => <button key={item.name} aria-pressed={selected === i + 1} onClick={() => setSelected(i + 1)}>
+      {laboratories.map((item, i) => <Link className="button" key={item.name} href={"/laboratory/" + item.name.toLowerCase()}>
         <span>{String(i + 1).padStart(2, "0")}</span> {item.name}
-      </button>)}
+      </Link>)}
     </nav>
   </section>;
 }

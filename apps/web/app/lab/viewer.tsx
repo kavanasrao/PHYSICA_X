@@ -5,7 +5,31 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 type Vec = [number, number, number];
 
-export default function Viewer({ lattice, positions }: { lattice: Vec[]; positions: Vec[] }) {
+export default function Viewer({ lattice, positions, species }: { lattice: Vec[]; positions: Vec[]; species: string[] }) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const [precision,setPrecision] = useState(5);
+  const tip = useRef<HTMLDivElement>(null);
+  const ray = useRef<(event: PointerEvent) => THREE.Object3D | undefined>(() => undefined);
+  const inverse = new THREE.Matrix3().set(...lattice[0], ...lattice[1], ...lattice[2]).transpose().invert();
+  function describe(i: number) {
+    const fractional = new THREE.Vector3(...positions[i]).applyMatrix3(inverse).toArray();
+    const format = (v: number[]) => v.map(x => x.toFixed(precision)).join(", ");
+    return `${species[i]} ? site ${i+1} ? xyz (${format(positions[i])}) ? ? fractional (${format(fractional)}) ? cell [0,0,0]`;
+  }
+  function select(i: number) {
+    setPicked(previous => previous.includes(i) ? previous.filter(n => n !== i) : [...previous.slice(-3),i]);
+  }
+  const points = picked.filter(i => positions[i]).map(i => new THREE.Vector3(...positions[i]));
+  let measurement = "";
+  if (points.length === 2) measurement = "Direct distance " + points[0].distanceTo(points[1]).toFixed(precision) + " ?";
+  if (points.length >= 3) {
+    const u = points[0].clone().sub(points[1]), v = points[2].clone().sub(points[1]);
+    if (points.length === 3 && u.lengthSq() && v.lengthSq()) measurement = "Angle " + THREE.MathUtils.radToDeg(u.angleTo(v)).toFixed(precision) + "?";
+    if (points.length === 4) {
+      const n = u.clone().negate().cross(v), m = v.clone().cross(points[3].clone().sub(points[2]));
+      measurement = n.lengthSq() && m.lengthSq() ? "Dihedral " + THREE.MathUtils.radToDeg(Math.atan2(n.clone().cross(m).dot(v.normalize()), n.dot(m))).toFixed(precision) + "?" : "Undefined dihedral (collinear sites)";
+    }
+  }
   const shell = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const model = useRef<THREE.Group | null>(null);
@@ -29,6 +53,12 @@ export default function Viewer({ lattice, positions }: { lattice: Vec[]; positio
     const camera = new THREE.PerspectiveCamera(36, 1, .01, 100);
     camera.position.set(2.4, 1.8, 2.8);
     const controls = new OrbitControls(camera, renderer.domElement);
+    const caster = new THREE.Raycaster();
+    ray.current = event => {
+      const box = renderer.domElement.getBoundingClientRect();
+      caster.setFromCamera(new THREE.Vector2(2*(event.clientX-box.left)/box.width-1,1-2*(event.clientY-box.top)/box.height), camera);
+      return caster.intersectObjects(model.current?.children.filter(obj => obj instanceof THREE.Mesh) ?? [],false)[0]?.object;
+    };
     let radius = 1;
     function resetCamera() {
       const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
@@ -98,8 +128,9 @@ export default function Viewer({ lattice, positions }: { lattice: Vec[]; positio
     const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(edges), new THREE.LineBasicMaterial());
     const sphere = new THREE.SphereGeometry(.047, 16, 12);
     const material = new THREE.MeshStandardMaterial({ roughness: .4 });
-    const atoms = positions.map(point => {
+    const atoms = positions.map((point,i) => {
       const atom = new THREE.Mesh(sphere, material);
+      atom.userData.index = i;
       atom.position.copy(new THREE.Vector3(...point).sub(center).multiplyScalar(scale));
       return atom;
     });
@@ -124,7 +155,19 @@ export default function Viewer({ lattice, positions }: { lattice: Vec[]; positio
     if (boundary.current) boundary.current.visible = cellVisible;
     draw.current();
   }, [cellVisible, lattice, positions]);
-  return <div className="viewer-shell" ref={shell}><div ref={host} className="viewer" hidden={fallback} role="img" aria-label="Interactive three-dimensional unit cell" />
+  return <div className="viewer-shell" ref={shell} onKeyDown={e => { if(e.key === "Escape") setPicked([]); }}>
+    <div ref={tip} role="tooltip" hidden style={{position:"fixed",pointerEvents:"none",zIndex:50,maxWidth:"min(280px,90vw)",padding:8,background:"var(--surface)",color:"var(--text)",fontFamily:"monospace"}}/>
+    <div onPointerMove={e => {
+      const box = tip.current!, hit = ray.current(e.nativeEvent);
+      box.hidden = !hit || !!e.buttons;
+      if (!box.hidden && hit) {
+        box.textContent = describe(hit.userData.index);
+        box.style.left = Math.max(0, Math.min(innerWidth-box.offsetWidth,e.clientX+14))+"px";
+        box.style.top = Math.max(0, Math.min(innerHeight-box.offsetHeight,e.clientY+14))+"px";
+      }
+    }} onPointerLeave={() => {if(tip.current) tip.current.hidden=true;}} onClick={e => {
+      const hit=ray.current(e.nativeEvent as PointerEvent); if(hit) select(hit.userData.index);
+    }} ref={host} className="viewer" hidden={fallback} role="img" aria-label="Interactive three-dimensional unit cell" />
     {fallback ? <p>WebGL is unavailable. Cartesian coordinates are listed below.</p> : <>
       <div className="viewer-tools">
         <button type="button" onClick={() => zoom.current(.8)}>Zoom in</button>
@@ -142,5 +185,11 @@ export default function Viewer({ lattice, positions }: { lattice: Vec[]; positio
       <p className="viewer-caption"><span className="axis-a">a</span> &middot; <span className="axis-b">b</span> &middot; <span className="axis-c">c</span> lattice vectors &middot; Spheres show atomic sites</p>
       {viewError && <p className="error" role="status">{viewError}</p>}
     </>}
+    <details><summary>Atomic site inspector</summary>
+      <label>Decimal places <select value={precision} onChange={e => setPrecision(Number(e.target.value))}>{[2,3,4,5,6].map(n => <option key={n}>{n}</option>)}</select></label>
+      <p>Select two to four sites in measurement order. Measurements use direct Cartesian coordinates.</p>
+      {positions.map((_,i) => <button key={i} aria-pressed={picked.includes(i)} onClick={() => select(i)}>{species[i]} {i+1}</button>)}
+    </details>
+    {picked.length > 0 && <aside aria-live="polite">{picked.filter(i => positions[i]).map(i => <p key={i}><code>{describe(i)}</code></p>)}<strong>{measurement}</strong> <button onClick={() => setPicked([])}>Clear selection</button></aside>}
   </div>;
 }
