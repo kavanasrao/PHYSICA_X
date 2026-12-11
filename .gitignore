@@ -6,6 +6,15 @@ node_modules/
 .next/
 .env
 .env.local
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+.aws/
+datasets/
+apps/web/artifacts/
+playwright-report/
 *.pyc
 
 .npm-cache/

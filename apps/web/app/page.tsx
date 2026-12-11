@@ -1,10 +1,9 @@
-﻿import Link from "next/link";
-import Theme from "./theme";
+import Navigation from "./navigation";
 import Observatory from "./observatory";
 
 export default function Home() {
   return <>
-    <header><Link className="brand" href="/">PHYSICA<span>–X</span></Link><nav><Link href="/lab">Laboratory</Link><Link href="/account">Account</Link><Theme /></nav></header>
+    <Navigation />
     <main>
       <Observatory />
       <section id="method" className="method">

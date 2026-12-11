@@ -3,7 +3,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import katex from "katex";
 import { FormEvent, useEffect, useState } from "react";
-import Theme from "../theme";
+import Navigation from "../navigation";
+import FileUpload, { type Upload } from "../file-upload";
 import { api, auth } from "../client";
 
 const Viewer = dynamic(() => import("./viewer"), { ssr: false, loading: () => <p>Loading cell view…</p> });
@@ -48,22 +49,66 @@ function parseScan(text: string) {
 function Trace({ x, series, title, units }: {
   x: number[]; series: { values:number[]; color:string; name:string; dash?:string }[]; title:string; units:string;
 }) {
-  const values = series.flatMap(trace => trace.values);
+  const [window, setWindow] = useState<[number, number] | null>(null);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const last = x.length - 1;
+  const start = Math.min(window?.[0] ?? 0, last - 1);
+  const end = Math.min(window?.[1] ?? last, last);
+  const span = end - start;
+  const values = series.flatMap(trace => trace.values.slice(start, end + 1));
   const low = Math.min(...values);
-  const high = Math.max(...values);
-  const sx = (v:number) => 86 + 565 * (v - x[0]) / (x[x.length - 1] - x[0]);
+  const high = Math.max(...values, low + Number.EPSILON * Math.max(1, Math.abs(low)));
+  const sx = (v:number) => 86 + 565 * (v - x[start]) / (x[end] - x[start]);
   const sy = (v:number) => 207 - 182 * (v - low) / (high - low || 1);
-  return <figure>
-    <figcaption>{title} · {units}</figcaption>
-    <svg className="plot" viewBox="0 0 680 250" role="img" aria-label={title + " by two theta in degrees"}>
+  const indicated = cursor !== null && cursor >= start && cursor <= end ? cursor : null;
+  function pan(direction: number) {
+    const next = Math.max(0, Math.min(last - span, start + direction * Math.max(1, Math.round(span / 4))));
+    setWindow([next, next + span]);
+  }
+  return <figure className="scientific-plot">
+    <figcaption><strong>{title}</strong> &middot; {units}</figcaption>
+    <div className="row plot-actions">
+      <button type="button" disabled={span < 6} onClick={() => {
+        const trim = Math.max(1, Math.floor(span / 4));
+        setWindow([start + trim, end - trim]);
+      }}>Zoom in</button>
+      <button type="button" disabled={start === 0} onClick={() => pan(-1)}>Pan left</button>
+      <button type="button" disabled={end === last} onClick={() => pan(1)}>Pan right</button>
+      <button type="button" disabled={!window} onClick={() => { setWindow(null); setCursor(null); }}>Reset plot</button>
+    </div>
+    <svg className="plot" viewBox="0 0 680 250" role="img" tabIndex={0} aria-label={title + " by two theta in degrees. Use arrow keys to inspect values."}
+      onPointerLeave={() => setCursor(null)}
+      onPointerMove={event => {
+        const box = event.currentTarget.getBoundingClientRect();
+        const position = ((event.clientX - box.left) / box.width * 680 - 86) / 565;
+        if (position < 0 || position > 1) { setCursor(null); return; }
+        const angle = x[start] + position * (x[end] - x[start]);
+        let lo = start, hi = end;
+        while (hi - lo > 1) {
+          const mid = Math.floor((hi + lo) / 2);
+          if (x[mid] < angle) lo = mid; else hi = mid;
+        }
+        setCursor(angle - x[lo] < x[hi] - angle ? lo : hi);
+      }}
+      onKeyDown={event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        setCursor(Math.max(start, Math.min(end, (indicated ?? start) + (event.key === "ArrowLeft" ? -1 : 1))));
+      }}>
       <path d="M86 25V207H651" stroke="var(--grid)" fill="none"/>
-      {[0, .5, 1].map(t => <g key={t}><text x="78" y={sy(low + t * (high - low)) + 4} textAnchor="end">{(low + t * (high - low)).toPrecision(3)}</text>
-        <text x={86 + 565 * t} y="226" textAnchor="middle">{(x[0] + t * (x[x.length - 1] - x[0])).toFixed(1)}</text></g>)}
-      <text x="370" y="247" textAnchor="middle">2θ (deg)</text>
+      {[0, .25, .5, .75, 1].map(t => <g key={t}>
+        <line x1="86" x2="651" y1={sy(low + t * (high - low))} y2={sy(low + t * (high - low))} stroke="var(--grid)" opacity=".45"/>
+        <text x="78" y={sy(low + t * (high - low)) + 4} textAnchor="end">{(low + t * (high - low)).toPrecision(3)}</text>
+        <text x={86 + 565 * t} y="226" textAnchor="middle">{(x[start] + t * (x[end] - x[start])).toFixed(2)}</text>
+      </g>)}
+      <text x="370" y="247" textAnchor="middle">2&theta; (deg)</text>
       {series.map(trace => <polyline key={trace.name} fill="none" stroke={trace.color} strokeWidth="1.3" strokeDasharray={trace.dash}
-        points={trace.values.map((v,i) => sx(x[i]).toFixed(2) + "," + sy(v).toFixed(2)).join(" ")}/>)}
+        points={trace.values.slice(start, end + 1).map((v,i) => sx(x[start+i]).toFixed(2) + "," + sy(v).toFixed(2)).join(" ")}/>)}
+      {indicated !== null && <line x1={sx(x[indicated])} x2={sx(x[indicated])} y1="25" y2="207" stroke="var(--text)" strokeDasharray="3 3"/>}
     </svg>
-    <div className="row">{series.map(trace => <span key={trace.name}><b style={{color:trace.color}}>{trace.dash ? "┄" : "━"}</b> {trace.name}</span>)}</div>
+    <div className="row plot-legend">{series.map(trace => <span key={trace.name}><b style={{color:trace.color}}>{trace.dash ? "\u2504" : "\u2501"}</b> {trace.name}</span>)}</div>
+    <output className="plot-readout">{indicated !== null ? x[indicated].toFixed(4) + "\u00b0 \u00b7 " +
+      series.map(trace => trace.name + " " + trace.values[indicated].toPrecision(5)).join(" \u00b7 ") : "Hover or use arrow keys to inspect points."}</output>
   </figure>;
 }
 
@@ -74,6 +119,9 @@ export default function Lab() {
   const [fit, setFit] = useState<Fit | null>(null);
   const [fitInputs, setFitInputs] = useState<ScanInput | null>(null);
   const [scan, setScan] = useState("");
+  const [cifFile, setCifFile] = useState<Upload | null>(null);
+  const [scanFile, setScanFile] = useState<Upload | null>(null);
+  const [view, setView] = useState<"cell" | "powder">("cell");
   const [centers, setCenters] = useState("");
   const [source, setSource] = useState<ScanInput["source"]>("measured");
   const [fitWavelength, setFitWavelength] = useState(baseInputs.wavelength_A);
@@ -102,16 +150,21 @@ export default function Lab() {
     catch (error) { setError(error instanceof Error ? error.message : "Request failed."); }
     finally { setBusy(""); }
   }
-  async function loadFile(event: React.ChangeEvent<HTMLInputElement>, kind: "CIF" | "scan") {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    await run("Reading " + kind, async () => {
-      if (file.size > (kind === "CIF" ? 32768 : 512000)) throw new Error("File exceeds the supported size.");
-      const text = await file.text();
-      if (kind === "CIF") setInputs(previous => ({ ...previous, cif: text }));
-      else setScan(text);
-      setStatus(file.name + " loaded into the inputs.");
-    });
+  async function loadFile(file: File, kind: "CIF" | "scan") {
+    if (file.size > (kind === "CIF" ? 32768 : 512000)) throw new Error("File exceeds the supported size.");
+    const text = await file.text();
+    if (kind === "CIF") {
+      setInputs(previous => ({ ...previous, cif: text }));
+      setCifFile({ name: file.name, size: file.size });
+    } else {
+      parseScan(text);
+      setScan(text);
+      setScanFile({ name: file.name, size: file.size });
+    }
+  }
+  function useReference() {
+    setInputs(previous => ({ ...previous, cif: undefined }));
+    setCifFile(null);
   }
   function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,7 +193,7 @@ export default function Lab() {
   async function reopen(id: string) {
     const project = await api<Project>("projects/" + id, undefined, token);
     const saved = project.snapshot;
-    setName(project.name); setInputs(saved.inputs); setComputed(saved.inputs); setCrystal(saved.crystal);
+    setCifFile(null); setScanFile(null); setName(project.name); setInputs(saved.inputs); setComputed(saved.inputs); setCrystal(saved.crystal);
     setFit(saved.fit); setFitInputs(saved.fitInputs);
     setInvestigation(null);
     if (saved.fitInputs) {
@@ -151,22 +204,29 @@ export default function Lab() {
     setStatus("Opened " + project.name);
   }
 
-  return <><header><Link className="brand" href="/">PHYSICA–X</Link><nav><Link href="/">Overview</Link><Link href="/account">Account</Link><Theme/></nav></header>
+  return <><Navigation />
     <main className="workspace">
-      <p className="eyebrow">LABORATORY</p><h1>Crystal & Diffraction</h1>
-      <p role="status">{busy || status || (!crystal && !error ? "Loading silicon reference…" : "")}</p>
+      <div className="workbench-title"><div><p className="eyebrow">Crystal laboratory</p><h1>Crystal & Diffraction</h1></div><a className="button" href="#xrd">Fit a powder scan</a></div>
+      <div className="workbench-status" role="status">{busy || status || (!crystal && !error ? "Loading silicon reference…" : "")}</div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="panels">
-        <form className="panel stack" onSubmit={calculate}>
-          <h2>Crystal inputs</h2>
-          <label>CIF structure<input type="file" accept=".cif,text/plain" onChange={e => void loadFile(e, "CIF")}/></label>
-          <button type="button" onClick={() => setInputs(previous => ({ ...previous, cif: undefined }))}>Use silicon reference</button>
+        <details className="panel workbench-side" open><summary>Crystal inputs</summary>
+          <form className="stack panel-content" onSubmit={calculate}>
+          <label>Structure<select value={inputs.cif ? "cif" : "silicon"} onChange={event => {
+            if (event.target.value === "silicon") useReference();
+          }}><option value="silicon">Silicon reference</option>{inputs.cif && <option value="cif">Uploaded CIF</option>}</select></label>
+          <FileUpload label="CIF structure" formats={[".cif"]} value={cifFile} disabled={!!busy} load={file => loadFile(file, "CIF")} clear={useReference}/>
           <p className="muted">{inputs.cif ? "CIF selected" : "Silicon reference selected"}</p>
           <label>Wavelength (Å)<input type="number" required min=".5" max="5" step="any" value={inputs.wavelength_A} onChange={e => setInputs({...inputs,wavelength_A: e.target.valueAsNumber})}/></label>
           <label>Isotropic strain (%) <output>{inputs.strain_percent.toFixed(2)}</output><input type="range" aria-label="Isotropic strain (%)" min="-3" max="3" step=".01" value={inputs.strain_percent} onChange={e => setInputs({...inputs,strain_percent: e.target.valueAsNumber})}/></label>
           <button className="primary" disabled={!!busy}>Calculate diffraction</button>
-        </form>
-        <section className="panel stack"><h2>Unit cell</h2>{crystal && <>
+        </form></details>
+        <section className="panel visual-workspace" aria-label="Visualization">
+          <div className="view-switch" role="group" aria-label="Crystal visualization">
+            <button type="button" aria-pressed={view === "cell"} onClick={() => setView("cell")}>Unit cell</button>
+            <button type="button" aria-pressed={view === "powder"} onClick={() => setView("powder")}>Powder reflections</button>
+          </div>
+          {crystal && <div className="stack" hidden={view !== "cell"}>
           <Viewer lattice={crystal.lattice_A} positions={crystal.positions_A}/>
           <div className="row"><span>{crystal.volume_A3.toFixed(4)} Å³</span><span>{computed.strain_percent}% applied strain</span></div>
           <details><summary>Cell coordinates and reciprocal basis</summary><div className="scroll">
@@ -174,14 +234,8 @@ export default function Lab() {
             <p>Reciprocal basis (Å⁻¹)</p>{crystal.reciprocal_inv_A.map((v,i) => <div key={i}><code>{v.map(x => x.toFixed(6)).join("  ")}</code></div>)}
             <p>Cartesian atom positions (Å)</p>{crystal.positions_A.map((v,i) => <div key={i}><code>{crystal.species[i]} {v.map(x => x.toFixed(6)).join("  ")}</code></div>)}
           </div></details>
-        </>}</section>
-        <aside className="panel evidence"><h2>Model & evidence</h2>
-          <p dangerouslySetInnerHTML={{__html:katex.renderToString(String.raw`\lambda=2d_{hkl}\sin\theta`)}}/>
-          <p>λ is wavelength and d is plane spacing, both in Å. θ is half the plotted scattering angle. First-order diffraction is assumed.</p>
-          {crystal && <><p>{crystal.provenance}</p><p>Calculated at λ = {computed.wavelength_A} Å.</p><ul>{crystal.assumptions.map(item => <li key={item}>{item}</li>)}</ul></>}
-        </aside>
-      </div>
-      {crystal && <section className="panel section"><h2>Calculated powder reflections</h2>
+        </div>}
+      {crystal && <section className="panel-content" hidden={view !== "powder"}><h2>Calculated powder reflections</h2>
         <svg className="plot" viewBox="0 0 680 190" role="img" aria-label="Calculated relative diffraction intensity from five to 120 degrees two theta">
           <path d="M65 20V151H650" fill="none" stroke="var(--grid)"/>
           <text x="58" y="25" textAnchor="end">100</text><text x="58" y="153" textAnchor="end">0</text>
@@ -192,13 +246,20 @@ export default function Lab() {
           {crystal.reflections.map((p,i) => <tr key={i}><td>({p.hkl.join(" ")})</td><td>{p.d.toFixed(5)}</td><td>{p.two_theta.toFixed(5)}</td><td>{p.reference_two_theta === null ? "—" : (p.two_theta - p.reference_two_theta).toFixed(5)}</td><td>{p.intensity.toFixed(2)}</td></tr>)}
         </tbody></table></div>
       </section>}
+        </section>
+        <details className="panel evidence workbench-side" open><summary>Model & evidence</summary><div className="panel-content">
+          <p dangerouslySetInnerHTML={{__html:katex.renderToString(String.raw`\lambda=2d_{hkl}\sin\theta`)}}/>
+          <p>λ is wavelength and d is plane spacing, both in Å. θ is half the plotted scattering angle. First-order diffraction is assumed.</p>
+          {crystal && <><p>{crystal.provenance}</p><p>Calculated at λ = {computed.wavelength_A} Å.</p><ul>{crystal.assumptions.map(item => <li key={item}>{item}</li>)}</ul></>}
+        </div></details>
+      </div>
       <section id="xrd" className="panel section"><h2>Fit a powder scan</h2>
         <form onSubmit={fitScan} className="stack">
           <p>Use one wavelength and an increasing 2θ grid in degrees. Supply angle and intensity columns, with optional one-standard-deviation intensity errors.</p>
-          <div className="row"><label>Scan file<input type="file" accept=".csv,.txt,.xy" onChange={e => void loadFile(e, "scan")}/></label>
+          <div className="row"><FileUpload label="Scan file" formats={[".csv", ".txt", ".xy"]} value={scanFile} disabled={!!busy} load={file => loadFile(file, "scan")} clear={() => { setScan(""); setScanFile(null); }}/>
             <label>Data source<select value={source} onChange={e => setSource(e.target.value as ScanInput["source"])}><option value="measured">Measured</option><option value="synthetic">Synthetic</option></select></label>
             <label>Scan wavelength (Å)<input type="number" required min=".5" max="5" step="any" value={fitWavelength} onChange={e => setFitWavelength(e.target.valueAsNumber)}/></label></div>
-          <label>Scan rows<textarea value={scan} onChange={e => setScan(e.target.value)} required rows={4}/></label>
+          <label>Scan rows<textarea value={scan} onChange={e => { setScan(e.target.value); setScanFile(null); }} required rows={4}/></label>
           <label>Initial peak centers (° 2θ, up to eight)<input value={centers} required onChange={e => setCenters(e.target.value)}/></label>
           <div><button className="primary" disabled={!!busy}>Fit peaks</button></div>
         </form>
@@ -213,7 +274,7 @@ export default function Lab() {
           </tbody></table></div><ul>{fit.warnings.map((warning,i) => <li key={i}>{warning}</li>)}</ul>
         </div>}
       </section>
-      <section className="panel section"><h2>Scientific investigation</h2>
+      <details className="panel section workbench-side"><summary>Scientific investigation & logs</summary><div className="panel-content">
         <p>Run the five deterministic roles with the last calculated cell and fitted scan.</p>
         <button disabled={!crystal || !fitInputs || !!busy} onClick={() => void run("Running investigation", async () => {
           setInvestigation(null);
@@ -229,7 +290,7 @@ export default function Lab() {
             </details>
           </li>)}
         </ol>}
-      </section>
+      </div></details>
       <section className="panel section"><h2>Results & projects</h2><div className="row">
         <button disabled={!snapshot || !!busy} onClick={download}>Export analysis JSON</button>
         {token ? <><button disabled={!!busy} onClick={() => void run("Loading projects", async () => setProjects(await api<Project[]>("projects", undefined, token)))}>List private projects</button>

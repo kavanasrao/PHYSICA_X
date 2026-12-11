@@ -1,4 +1,4 @@
-﻿from dataclasses import asdict
+from dataclasses import asdict
 from hashlib import sha256
 from typing import Annotated, Literal
 
@@ -14,7 +14,10 @@ from scientific.diffraction.powder import reflections
 from .projects import router as project_router
 from .investigation import Investigation, run_investigation
 
-app = FastAPI(title="PHYSICA-X", version="0.1.0")
+from .limits import BodyLimit, bounded_job
+
+app = FastAPI(title="PHYSICA-X", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(BodyLimit)
 API = "/api/v1"
 app.include_router(project_router, prefix=API)
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -87,6 +90,7 @@ def capabilities():
 
 
 @app.post(f"{API}/xrd/calibrate")
+@bounded_job
 def calibrate(inputs: CalibrationInput):
     try:
         result = calibrate_reference([ReferenceLine(**line.model_dump()) for line in inputs.lines])
@@ -96,6 +100,7 @@ def calibrate(inputs: CalibrationInput):
 
 
 @app.post(f"{API}/crystal/analyze")
+@bounded_job
 def analyze(inputs: CrystalInput):
     try:
         base = parse_cif(inputs.cif, max_site_operations=512) if inputs.cif else silicon()
@@ -138,6 +143,7 @@ def analyze(inputs: CrystalInput):
 
 
 @app.post(f"{API}/xrd/fit")
+@bounded_job
 def fit(inputs: FitInput):
     x = np.asarray(inputs.two_theta_deg)
     y = np.asarray(inputs.intensity)
@@ -179,8 +185,7 @@ def fit(inputs: FitInput):
 
 
 @app.post(f"{API}/agents/run", response_model=Investigation)
+@bounded_job
 def investigate(inputs: InvestigationInput):
-    return run_investigation(lambda: analyze(inputs.crystal), lambda: fit(inputs.scan),
+    return run_investigation(lambda: analyze.__wrapped__(inputs.crystal), lambda: fit.__wrapped__(inputs.scan),
                              inputs.scan.two_theta_deg, inputs.scan.source)
-
-

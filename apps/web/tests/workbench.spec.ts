@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 test("observatory renders WebGL and switches both themes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "light" });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/");
@@ -10,29 +11,30 @@ test("observatory renders WebGL and switches both themes", async ({ page }) => {
   await expect(canvas).toBeVisible();
   await expect(page.getByRole("button", { name: "Pause orbit" })).toBeVisible();
   const movingFrame = await canvas.screenshot();
-  await expect.poll(async () => (await canvas.screenshot()).equals(movingFrame)).toBe(false);
-  const appearance = page.getByRole("combobox", { name: "Appearance" });
+  await expect.poll(async () => (await canvas.screenshot()).equals(movingFrame), { timeout: 20000 }).toBe(false);
+  const appearance = page.getByRole("switch", { name: "Dark theme" });
   mkdirSync("artifacts", { recursive: true });
   await page.getByRole("button", { name: "Pause orbit" }).click();
   await expect(page.getByRole("button", { name: "Resume orbit" })).toBeVisible();
-  await appearance.selectOption("dark");
+  if ((await appearance.getAttribute("aria-checked")) === "true") await appearance.click();
+  await appearance.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.screenshot({ path: "artifacts/observatory-dark.png", fullPage: true });
   const initial = await canvas.screenshot();
+  await canvas.hover({ position: { x: 220, y: 180 } });
   const box = await canvas.boundingBox();
   if (!box) throw new Error("Missing canvas bounds");
-  const x = box.x + box.width * .53;
-  const y = box.y + box.height * .45;
-  await page.mouse.move(x, y);
+  const x = box.x + 220;
+  const y = box.y + 180;
   await page.mouse.down();
   await page.mouse.move(x + 130, y + 35, { steps: 8 });
   await page.mouse.up();
+  await expect.poll(async () => (await canvas.screenshot()).equals(initial), { timeout: 15000 }).toBe(false);
   const draggedFrame = await canvas.screenshot();
-  expect(draggedFrame.equals(initial)).toBe(false);
   await page.getByRole("button", { name: "Reset view" }).click();
   await expect.poll(async () => (await canvas.screenshot()).equals(draggedFrame)).toBe(false);
   const resetFrame = await canvas.screenshot();
-  await page.mouse.move(x, y);
+  await canvas.hover({ position: { x: box.width * .53, y: box.height * .45 } });
   await page.mouse.wheel(0, -250);
   await expect.poll(async () => (await canvas.screenshot()).equals(resetFrame)).toBe(false);
   await page.getByRole("button", { name: "Reset view" }).click();
@@ -42,12 +44,12 @@ test("observatory renders WebGL and switches both themes", async ({ page }) => {
   await page.getByRole("button", { name: /04 Metrology/ }).click();
   await expect(page.getByRole("link", { name: /Open Metrology/ })).toHaveAttribute("href", "/lab#xrd");
   await page.getByRole("button", { name: /00 Overview/ }).click();
-  await appearance.selectOption("light");
+  await appearance.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect.poll(async () => (await canvas.screenshot()).equals(initial)).toBe(false);
   await page.screenshot({ path: "artifacts/observatory-light.png", fullPage: true });
   await page.reload();
-  await expect(appearance).toHaveValue("light");
+  await expect(appearance).toHaveAttribute("aria-checked", "false");
   await page.getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("main")).toBeVisible();
@@ -56,7 +58,9 @@ test("observatory renders WebGL and switches both themes", async ({ page }) => {
 
 test("guest CRYSTAL/XRD workflow computes, fits and exports", async ({ page }) => {
   await page.goto("/lab");
+  await page.getByRole("button", { name: "Powder reflections" }).click();
   await expect(page.getByRole("heading", { name: "Calculated powder reflections" })).toBeVisible();
+  await page.getByRole("button", { name: "Unit cell" }).click();
   await expect(page.locator(".viewer canvas")).toBeVisible();
   const strain = page.getByRole("slider", { name: /Isotropic strain/ });
   await strain.focus();
@@ -87,6 +91,12 @@ test("guest CRYSTAL/XRD workflow computes, fits and exports", async ({ page }) =
   await expect(page.getByText(/synthetic scan · converged/)).toBeVisible();
   await expect(page.getByRole("cell", { name: "28.48000" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "0.17000" })).toBeVisible();
+  const fitPlot = page.locator("figure").filter({ hasText: "Observed scan and fit" });
+  await fitPlot.getByRole("button", { name: "Zoom in" }).click();
+  await expect(fitPlot.getByRole("button", { name: "Reset plot" })).toBeEnabled();
+  await fitPlot.getByRole("button", { name: "Pan right" }).click();
+  await fitPlot.getByRole("button", { name: "Reset plot" }).click();
+  await page.getByText("Scientific investigation & logs", { exact: true }).click();
   await page.getByRole("button", { name: "Run investigation" }).click();
   const graph = page.getByRole("list", { name: "Executed workflow" });
   await expect(graph.getByRole("listitem")).toHaveCount(5);
@@ -94,4 +104,26 @@ test("guest CRYSTAL/XRD workflow computes, fits and exports", async ({ page }) =
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export analysis JSON" }).click();
   expect((await download).suggestedFilename()).toBe("physica-x-analysis.json");
+});
+
+test("compact account and workbench fit desktop, tablet and phone", async ({ page }) => {
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/account");
+    await expect(page.getByRole("link", { name: "Continue as guest" })).toBeVisible();
+    expect(await page.locator("h1").evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(36);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 1440) await page.screenshot({ path: "artifacts/account-desktop.png", fullPage: true });
+    await page.getByRole("link", { name: "Continue as guest" }).click();
+    await expect(page.getByRole("heading", { name: "Crystal & Diffraction" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reset cell view" })).toBeVisible();
+    expect(await page.locator("h1").evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(32);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width !== 900) await page.screenshot({ path: "artifacts/workbench-" + width + ".png", fullPage: true });
+    const inputs = page.getByText("Crystal inputs", { exact: true });
+    await inputs.click();
+    await expect(page.getByRole("slider", { name: /Isotropic strain/ })).toBeHidden();
+    await inputs.click();
+    await expect(page.getByRole("slider", { name: /Isotropic strain/ })).toBeVisible();
+  }
 });

@@ -65,3 +65,23 @@
 - **Implemented and analytically checked.** Added IUCr-sourced neutral Na and Cl scattering factors and verified rock-salt reflection rules. Measured intensity validation remains open.
 - **Implemented and synthetically validated.** The calibration API accepts independent intrinsic line-width errors and propagates them to instrument coefficients and the fitted Gaussian profile. Shared systematics and experimental transfer remain open.
 - **Next slice.** Obtain a matched experimental reference scan where available. Continue independently testable evidence and background execution work while waiting on experimental data or Supabase configuration. Provider adapters, asynchronous jobs, persistence and SPECTRA were outside this numerical checkpoint.
+
+## Frontend layout correction
+
+- Replaced the shared oversized title treatment with separate landing, account and workbench scales. At 1440 px, the baseline account and workbench titles measured 93.6 and 70.4 px. The revised scales cap them at 36 and 32 px.
+- Added global sun/moon navigation, compact split account access, a native-input-backed drag/drop uploader, and a responsive three-column workbench. The scientist can collapse input, model and investigation sections and switch the visualization between unit cell and calculated powder reflections.
+- Framed the WebGL viewer to the bounds of the actual cell and sites, added lattice axes, optional boundary, zoom, reset and fullscreen. Fitted plot and residual overlays now support point inspection, zoom, pan and reset. Snapshot JSON retains full data.
+- Added browser checks at 390, 900, and 1440 px. The backend and numerical code were unchanged, with all 50 Python tests passing. Live account flows still require the Supabase configuration documented in the README.
+- Production preview at http://127.0.0.1:3006 passed build, strict type checking and the API health proxy. In Edge, the guest CRYSTAL/XRD workflow and responsive checks passed together. The observatory passed separately after explicit motion preference and direct canvas pointer positioning corrected intermittent screenshot assertions. Captures are under `apps/web/artifacts`.
+
+## UI/UX Refinement Milestone
+
+Review preview on 11 December 2026: http://127.0.0.1:3008 with the live API at http://127.0.0.1:8004/api/v1/health.
+
+- Inspected the original 17:36 workbench and account screenshots. The shared display-heading scale and native form controls accounted for the oversized title, blue thumb and file-picker chrome. The revised account and workbench use compact route-specific scales, shared themed controls and bounded grid tracks. The strain slider now draws its track and thumb with theme tokens while retaining native keyboard input.
+- The first phone capture exposed a separate defect: the navigation dock's intrinsic width enlarged the observatory grid track, pushing its camera controls beyond the clipped stage. Constrained the track and added a browser assertion for full visibility of Reset view. The dock scrolls horizontally within its own bounds on narrow screens.
+- Examined final Edge captures of the landing page, account access and populated silicon workbench in both themes and the phone views. The silicon cell is centered in the desktop viewport. At phone width, input controls precede the viewer and can be collapsed.
+- Verified all three routes in both themes at 1920×1080, 1440×900, 1366×768 and 390×844. Checks covered document width, form-field containment, keyboard theme activation, and restoring a saved light preference in a fresh context with a dark system preference.
+- Final production build and TypeScript checks passed. All seven Edge integration tests passed in 2.2 minutes using software WebGL. Guest analysis exercised CIF upload, diffraction, fitting a synthetic peak, plot navigation, five executed investigation events and JSON export. All 50 Python regression tests passed in 22.12 seconds with six existing dependency deprecation warnings.
+- Screenshots are in `apps/web/artifacts`, named by route, theme and viewport width (for example, `workbench-light-1440.png` and `landing-dark-390.png`). Browser coverage used Edge on Windows with simulated viewport dimensions. Physical phone and assistive-technology testing remain open.
+- Live account verification still requires the Supabase setup in README.md. Guest access is available on the account screen. The scientific engines were unchanged during the UI milestone. Further development is paused for personal design review.
