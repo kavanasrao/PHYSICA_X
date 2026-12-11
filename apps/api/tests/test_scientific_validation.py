@@ -75,11 +75,27 @@ def test_calibration_rejects_inadequate_angular_coverage():
     assert "Angular coverage" in result.json()["detail"]
 
 
-def test_nacl_geometry_and_unsupported_scattering_table():
+def test_reference_uncertainty_propagates_to_instrument_profile():
+    client = TestClient(app)
+    payload = calibration_payload([22, 38, 56, 73, 96, 117])
+    exact = client.post("/api/v1/xrd/calibrate", json=payload).json()
+    for line in payload["lines"]:
+        line.update(intrinsic_gaussian_sigma_deg=.002, intrinsic_lorentzian_sigma_deg=.003)
+    uncertain = client.post("/api/v1/xrd/calibrate", json=payload).json()
+    assert uncertain["instrument"] == pytest.approx(exact["instrument"])
+    assert uncertain["lorentz_sigma_deg"] == pytest.approx(exact["lorentz_sigma_deg"] * np.sqrt(10))
+    key = "profile_at_reference_lines"
+    assert np.all(np.array(uncertain[key]["gaussian_sigma_deg"]) > exact[key]["gaussian_sigma_deg"])
+
+
+def test_nacl_geometry_and_rock_salt_reflection_conditions():
     sample = REFERENCES["NaCl"]()
     assert sample.lattice.d_spacing([(2, 0, 0)])[0] == pytest.approx(5.6402 / 2)
-    with pytest.raises(ValueError, match="no form-factor data for '(Na|Cl)'"):
-        reflections(sample, 1.540593)
+    peaks = {peak.hkl: peak for peak in reflections(sample, 1.540593)}
+    assert (1, 0, 0) not in peaks
+    assert (2, 1, 0) not in peaks
+    assert peaks[(1, 1, 1)].members == 8
+    assert peaks[(2, 0, 0)].members == 6
 
 
 def test_investigation_records_actual_fit_and_independent_checks():

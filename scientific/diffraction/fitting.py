@@ -5,7 +5,7 @@ import numpy as np
 from numpy.polynomial import chebyshev as C
 from scipy.optimize import least_squares, linear_sum_assignment
 from scipy.signal import find_peaks, savgol_filter, peak_widths
-from .profiles import pseudo_voigt
+from .profiles import gaussian, lorentzian, pseudo_voigt
 
 def _xn(x):
     return 2 * (x - x.min()) / (x.max() - x.min()) - 1
@@ -21,6 +21,34 @@ def estimate_background(x, y, order=4, n_iter=60):
 def a2_position(x1, lam1, lam2):
     s = lam2 / lam1 * np.sin(np.radians(x1) / 2)
     return np.where(s < 1, 2 * np.degrees(np.arcsin(np.minimum(s, 1.0))), np.nan)
+
+
+def _peak_columns(x, center, height, width, eta):
+    """Model derivatives ordered by center, height, width and mixing fraction."""
+    z = 2 * (x - center) / width
+    g = gaussian(x, center, width)
+    l = lorentzian(x, center, width)
+    slope = -2 * z * (eta * l**2 + (1 - eta) * np.log(2) * g)
+    return np.column_stack((-2 * height * slope / width, eta * l + (1 - eta) * g,
+                            -height * z * slope / width, height * (l - g)))
+
+
+def _residual_jacobian(x, p, basis, sigma, wavelength, wavelength2, ka2_ratio):
+    nb = basis.shape[1]
+    jac = np.empty((len(x), len(p)))
+    jac[:, :nb] = basis
+    for start in range(nb, len(p), 4):
+        center, height, width, eta = p[start:start + 4]
+        columns = _peak_columns(x, center, height, width, eta)
+        if wavelength2:
+            secondary = float(a2_position(center, wavelength, wavelength2))
+            if np.isfinite(secondary):
+                doublet = _peak_columns(x, secondary, height, width, eta)
+                ratio = wavelength2 / wavelength
+                doublet[:, 0] *= ratio * np.cos(np.radians(center) / 2) / np.cos(np.radians(secondary) / 2)
+                columns += ka2_ratio * doublet
+        jac[:, start:start + 4] = columns
+    return -jac / sigma[:, None]
 
 def detect_peaks(x, y, bg_coef, prominence_sigma=6.0, lam=(1.540593, None)):
     xn = _xn(x); yc = y - C.chebval(xn, bg_coef)
@@ -82,6 +110,7 @@ def fit_pattern(x, y, sigma=None, wavelength=1.540593, wavelength2=1.544426, ka2
         lo += [p["x0"] - 0.5 * max(w, 0.2) - 0.1, 0.0, 0.01, 0.0]
         hi += [p["x0"] + 0.5 * max(w, 0.2) + 0.1, 3 * ymax, 4.0, 1.0]
     xn = _xn(x)
+    basis = C.chebvander(xn, bg_order)
 
     def model(p, parts=False):
         bgv = C.chebval(xn, p[:nb]); tot = bgv.copy()
@@ -94,7 +123,11 @@ def fit_pattern(x, y, sigma=None, wavelength=1.540593, wavelength2=1.544426, ka2
                     tot += ka2_ratio * h * pseudo_voigt(x, x2, w, eta)
         return (tot, bgv) if parts else tot
 
-    res = least_squares(lambda p: (y - model(p)) / sig, p0, bounds=(lo, hi), x_scale="jac", max_nfev=max_nfev)
+    res = least_squares(
+        lambda p: (y - model(p)) / sig, p0,
+        jac=lambda p: _residual_jacobian(x, p, basis, sig, wavelength, wavelength2, ka2_ratio),
+        bounds=(lo, hi), x_scale="jac", max_nfev=max_nfev,
+    )
     p = res.x; calc, bgv = model(p, True)
     r = y - calc; dof = max(len(y) - len(p), 1)
     chi2r = float(np.sum((r / sig) ** 2) / dof)

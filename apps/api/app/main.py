@@ -53,6 +53,8 @@ class CalibrationLine(LabInput):
     lorentzian_sigma_deg: WidthError
     intrinsic_gaussian_deg: Width
     intrinsic_lorentzian_deg: Width
+    intrinsic_gaussian_sigma_deg: Width | None = None
+    intrinsic_lorentzian_sigma_deg: Width | None = None
 
 
 class CalibrationInput(LabInput):

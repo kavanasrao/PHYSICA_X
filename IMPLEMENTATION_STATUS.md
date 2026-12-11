@@ -55,3 +55,13 @@
 - A two-test Edge run passed with software WebGL. It exercised camera drag, keyboard and pointer dock selection, both themes, theme persistence and the account route. The guest workbench test exercised silicon loading, strain controls, CIF upload, synthetic scan upload and fit, executed investigation graph, and JSON download. A first pass found an inaccessible strain slider name, which was corrected.
 - Captured `apps/web/artifacts/observatory-dark.png` and `apps/web/artifacts/observatory-light.png` from the running application.
 - The final Edge rerun passed both tests in 44.2 seconds, including frame changes for ambient motion, camera drag, reset and wheel zoom. Earlier browser attempts exposed the slider label issue and a test assertion that compared different animation phases. Both were corrected. The full guest investigation and download workflow passed on the final running build.
+
+## Continuation checkpoint — XRD numerics
+
+- Established local baseline commit `a52f63c` with explicit source selection. Environment files containing credentials, private data, generated directories and browser captures were excluded.
+- Reproduced 43 baseline Python passes, production frontend build, strict TypeScript check, and two Edge integration passes on the baseline browser deployment. Both observatory themes were captured again. The six dependency warnings were reproduced and recorded under technical debt.
+- **Implemented and tested.** The least-squares fit now supplies analytical residual derivatives for the Chebyshev background, pseudo-Voigt peaks and optional secondary wavelength. All 50 Python tests passed after the changes.
+- **Analytically and synthetically validated.** Derivatives agree with central differences, complex step and a 60-digit reference. Seeded benchmark median changed from 4.216 s to 2.384 s, with 918 versus 27 residual evaluations. Maximum fitted peak-center difference was 1.78e-9 degrees 2θ.
+- **Implemented and analytically checked.** Added IUCr-sourced neutral Na and Cl scattering factors and verified rock-salt reflection rules. Measured intensity validation remains open.
+- **Implemented and synthetically validated.** The calibration API accepts independent intrinsic line-width errors and propagates them to instrument coefficients and the fitted Gaussian profile. Shared systematics and experimental transfer remain open.
+- **Next slice.** Obtain a matched experimental reference scan where available. Continue independently testable evidence and background execution work while waiting on experimental data or Supabase configuration. Provider adapters, asynchronous jobs, persistence and SPECTRA were outside this numerical checkpoint.
