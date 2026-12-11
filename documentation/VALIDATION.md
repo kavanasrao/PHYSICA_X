@@ -1,0 +1,23 @@
+﻿# CRYSTAL/XRD validation
+
+## Crystal and powder forward model
+
+The cell matrix stores the three real basis vectors as rows in Å. The reciprocal basis includes 2π and is stored in Å⁻¹. Isotropic applied strain is a percentage, with a deformation gradient `(1 + strain_percent/100) I`. Fractional coordinates remain fixed. Powder reflections between 5 and 120 degrees 2θ are grouped by equal spacing within a relative tolerance of 1e-6. The displayed index represents one member. Relative intensities are normalized to the strongest calculated reflection for the current cell.
+
+The bounded CIF path accepts single blocks, fractional sites with unit occupancy, and either explicit symmetry operators or declared P1. It uses the local scattering table, so unsupported elements fail validation. CIF standard uncertainties are presently dropped, imported provenance remains user supplied, and the model does not include absorption, texture, thermal motion, or anomalous scattering.
+
+## Scan fit
+
+The model uses a single wavelength, height-normalized pseudo-Voigt peaks and a fourth-order Chebyshev background. It runs bounded nonlinear least squares with a 120-evaluation limit. The residual is observed minus calculated intensity. If the user supplies positive sigma values, weighting is inverse variance. Parameter errors are local linearized estimates based on the Jacobian, scaled by the larger of one and reduced χ². They exclude calibration and profile-model errors. The API suppresses errors at parameter bounds, on solver failure, for ill-conditioned fits, and when sigma is unknown. Equal-weight fits report RMSE and omit reduced χ². Initial peak centers are user supplied and may lead to local solutions.
+
+The scan workflow estimates apparent widths only. Instrument response, size and strain attribution, indexing, quantitative lattice refinement, and Rietveld refinement require further validated capability. A baseline synthetic benchmark combines Gaussian strain and Lorentzian size in an exact Voigt generator. Applying the existing pseudo-Voigt inversion to its 40 nm input gave 48.0723 nm. That 20.18% error exceeded the threshold of 20%. All seven detected peaks corresponded to the generator peaks. The deviations vary with diffraction angle and indicate sensitivity to the conversion between peak profile models. No experimental scan has been validated in this session.
+
+The benchmark failure was traced to peak-height fractions being passed directly to a decomposition defined for integrated-area fractions. The conversion uses the analytic ratio of integrated Lorentzian and Gaussian areas at equal FWHM, sqrt(π ln 2). After correction, the same benchmark recovered 40.7980 nm and strain 0.00156020 from inputs of 40 nm and 0.00150000. Errors were 2.00% and 4.01%, respectively. These are synthetic recovery results for the specified instrument and profile model.
+
+## Reference-line calibration
+
+POST `/api/v1/xrd/calibrate` accepts 5–40 resolved lines and requires wavelength, reference identifier, source classification and setup identifier. Each line includes observed Gaussian and Lorentzian FWHM and errors, plus separately supplied intrinsic Gaussian and Lorentzian widths. The model fits Gaussian squared widths with a Caglioti polynomial in tan θ and a constant Lorentzian term, using weighted SVD and returning the validity range, residuals, coefficient covariance and correlation. The fit assumes independent local width errors and fixed intrinsic widths. Repeating the acquisition or using a separate reference scan is required for a physical validation. A large reduced χ² is flagged as model misfit. The API leaves calibration separate from specimen inference until acquisition compatibility and uncertainty propagation are implemented.
+
+NIST SRM 660c LaB₆ is a suitable physical line-shape reference. Its certificate describes a fundamental-parameters approach and an informational specimen contribution varying as sec θ. Certification applies to lattice parameter. The certificate's tabulated positions do not supply measured linewidths for an arbitrary setup. The simplified Caglioti model lacks the asymmetry and emission/optics modelling of that reference approach. [NIST SRM 660c certificate](https://tsapps.nist.gov/srmext/certificates/660c.pdf)
+
+The opXRD v11 archive lists experimental powder patterns and a CC BY 4.0 license. Its archive is 1.4 GB and was not downloaded. Select records with identifiable specimen, wavelength, acquisition metadata and sufficient angular and sampling coverage before using them to evaluate peak fits. Instrument calibration also requires an identified reference sample acquired with matching optics. [opXRD v11 on Zenodo](https://zenodo.org/records/15298026)

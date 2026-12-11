@@ -1,0 +1,28 @@
+# Laboratory requirements
+Implement incrementally; all equations and conventions in 01. Each feature has real computation, API, UI, tests, provenance and limitations.
+
+## CRYSTAL
+CIF/POSCAR/XYZ import, reference Si, diamond, Cu, NaCl, graphene, MoS2, hBN, 4H-SiC, GaN; verified sources or analytic labels. Primitive/conventional cells, supercells, coordinates, bonds/angles, coordination, symmetry, Miller planes, reciprocal lattice, Brillouin zones, RDF, periodic boundaries and strain. Interactive ball-and-stick/space-fill/wireframe, axes, atom selection, measurements, plane selection, strain, vacancy model, real/reciprocal comparison. Unrelaxed vacancies are schematic, not relaxed defects.
+
+## METROLOGY
+XRD XY/CSV/TXT column mapping, wavelength, raw plot, background, peak detection, Gaussian/Lorentzian/Voigt/pseudo-Voigt fits, profile-appropriate instrument correction, simulated pattern, candidate phase comparison, lattice parameter, crystallite size, microstrain, residuals and uncertainty. Selecting indexed peak highlights plane. Plot experimental/calculated/background/residual, labels and settings; export. Advanced refinement via GSAS-II, not simple fit mislabeled Rietveld.
+SEM TIFF/PNG/JPEG, metadata/pixel or scale-bar calibration, grayscale/contrast/noise, edges, threshold, watershed, connected components, morphology, particle/defect size/shape/spatial clustering. Preserve original and operation history; side-by-side, overlays, opacity, zoom/pan, measurement, masks, boxes, tables, histogram, annotated export. Conventional SEM alone cannot identify atomic vacancies or unique mechanisms.
+Raman/FTIR/EDS/PL/EPR/ODMR: baseline, normalization, peak fitting, reference comparison, shift and uncertainty; domain-specific interpretation, validated references.
+
+## DEFECT
+Vacancy/interstitial/substitution, dislocations, grain boundaries, stacking faults, surfaces, contamination, scratches, clusters, excursions. Formation energy only with required physical inputs. Wafer die maps, yield, defect density, edge/center/ring/random patterns, clustering, drift, SPC, Gauge R&R, DOE, ANOVA, regression, PCA and anomaly detection. Root-cause view: observations, candidate mechanisms, evidence for/against, missing measurements, predictions, uncertainty and recommended tests. No causal claim from correlation alone.
+
+## QUANTUM
+Particle in box, harmonic oscillator, tunnelling, two-level systems, spin-1/2 field, Bloch dynamics, simplified diamond NV spin-1 Hamiltonian and ODMR, 1D and graphene tight binding. Extend to angular momentum, density matrices, confinement, band structures, DOS, magnetic resonance, open systems, exchange, hyperfine, spin-orbit, anisotropy, strain/temperature. Potential editor, wavefunctions, probability density, energy levels, matrix, magnetic vector, Bloch sphere, animation, transition spectra, bands/DOS and convergence. DFT optional external engine; label approximations.
+
+## SPECTRA
+Acoustic/environmental/industrial recordings, vibration, ultrasound, acoustic emission, seismic, electromagnetic/radio, gravitational strain, pulsar/plasma, spectroscopy and lattice vibrations. WAV/FLAC/CSV/TXT/HDF5/FITS with sampling rate, time, units, calibration, source/instrument. Time-domain, FFT, PSD/Welch, STFT, wavelets, auto/cross correlation, low/high/band/notch filters, envelope, harmonics, frequency, transients, noise, matched filtering, reconstruction, anomaly detection. Explain aliasing, leakage, windows, resolution, phase and noise assumptions. Audification, pitch/time scaling, parameter/event mapping, amplitude/loudness, stereo; preserve transformations and source; safe volume/clipping and explicit playback. Original/processed waveform, timeline, FFT/PSD/spectrogram/wavelet, filters, frequency selection, speed, mapping, volume, metadata, annotations, export WAV/data, optional 3D waterfall. Synchronize playback cursor. Never call sonified EM/gravity data original sound. Benchmark known public gravitational-wave event against established methods; industrial licensed machine dataset with machine-separated splits and precision/recall/F1/false alarms/noise robustness.
+
+## DIMENSION
+0D finite systems, 1D chains/nanowires, 2D materials, 3D crystals, reciprocal and higher-dimensional embeddings. Fibonacci chains, Penrose rhombi, inflation/deflation, periodic/aperiodic comparison, fivefold/tenfold symmetry, acceptance window, cut-and-project, Fourier diffraction, finite-size/disorder, optional phason models. Interactive canvas, projection/window controls, real/reciprocal comparison, geometry/data export. Optional tesseract/4D rotations/hypersphere explicitly mathematical demonstrations, not extra physical dimensions.
+
+## INFERENCE
+Forward/inverse, bounded weighted fitting, regularization, bootstrap, Bayesian/MCMC, sensitivity, correlations, identifiability, model comparison, posterior predictive checks. Observations, candidate models, bounds, settings, fits, intervals, correlation matrix, residuals, evidence, next measurements. Report ambiguity honestly.
+
+## KNOWLEDGE and cross-lab
+Searchable mechanics, quantum, solid state, crystallography, EM, waves, Fourier, statistics, semiconductors, instruments, inverse problems, numerical methods, higher-dimensional math. Definition, equations, symbols/units, derivation, interactive example, applicability/limits, related lab and verified references. Connect real/reciprocal, energy-momentum, Hilbert, time/frequency, thermodynamic and superspace only by explicit models. Harmonic chain and phonon dispersion with appropriate force constants; sonification labeled. No fabricated citations or universal physical connections.

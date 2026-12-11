@@ -1,0 +1,57 @@
+﻿# Implementation status
+
+## 2026-12-11
+
+### Implemented
+
+- Read and archived all eight numbered specifications. The consolidated copy was also reviewed.
+- Added the versioned FastAPI foundation and guest CRYSTAL/XRD workflow. The existing float64 engines provide silicon and bounded CIF geometry, affine isotropic strain, reciprocal vectors and powder reflections, plus local single-wavelength pseudo-Voigt fitting with background, residuals and conditional uncertainty.
+- Added a Next.js landing page and workbench, written-spec theme tokens, a lazy WebGL cell viewer, numerical fallback, plots, KaTeX equations and JSON export.
+- Added conditional Supabase signup, login, logout and password recovery, plus owner-scoped snapshot creation, listing and reopening. The PostgreSQL migration enforces owner policies. Configuration and setup are documented in the README.
+- Corrected the height-to-area mixing conversion at the boundary between pseudo-Voigt fits and TCH decomposition. Fixed representative indices for noncubic powder reflections and restricted the supported CIF subset.
+
+### Verified
+
+- Python 3.11.9. The full suite passed with 32 tests and six dependency deprecation warnings. The new API cases cover analytical Bragg angles, reciprocal invariants, noncubic reflection indexing, synthetic peak recovery, invalid input and anonymous access rejection.
+- The 1% isotropic silicon expansion moved (111) from 28.441860° to 28.154420° 2θ. The synthetic size benchmark recovered 40.7980 nm from 40 nm (2.00% error) and strain 0.00156020 from 0.00150000 (4.01% error).
+- Next.js production build and strict TypeScript checking passed. The production frontend served HTTP 200 for landing, laboratory, account and API health. A same-origin request through Next.js returned the expected strained silicon peak.
+
+### Pending
+
+- The screenshot could not be identified among available files. The browser access host was unavailable and the native-browser fallback expired. Visual, WebGL, keyboard, theme and browser workflow verification remain pending.
+- No configured Supabase credentials were available. Live verification mail, password recovery, snapshot reopen, and cross-user isolation against PostgreSQL were not exercised.
+- Calibrated experimental validation, indexing, lattice refinement and instrument profile separation remain outside the exposed workflow. The implementation reports unresolved sample and instrument width contributions.
+- The eight-lab orbit, broader account lifecycle, jobs, agent execution, remaining laboratories, native kernels, deployment and production hardening remain on the master roadmap.
+
+### Screenshot-guided observatory update
+
+- The supplied screenshot was reviewed and used as the primary aesthetic reference. The redesigned landing uses charcoal-green grain, gold and sage wireframes, and inset dock controls. Light mode retains the parchment palette.
+- Added eight illustrative WebGL laboratory models and a central overview object. The scene supports drag, zoom, model selection, pause and reset. It respects reduced-motion preferences and suspends animation offscreen, with an SVG fallback and a keyboard-operable dock.
+- Crystal and Metrology link to the existing workbench. The other dock entries display planned scope.
+- Production build and strict TypeScript checks passed. HTTP smoke checks confirmed the server-rendered landing, dock, fallback SVG and XRD anchor. GPU rendering and interactive browser behavior remain unverified.
+
+## Integrated workflow milestone
+
+### Scientific validation and calibration
+
+- Expanded synthetic and analytical verification across silicon, copper, diamond, and NaCl geometry. The mismatched-generator scan tests span 30–130 nm, microstrain 0.0002–0.0018 and signal scales from 2,000 to 40,000. The assertions cover peak centers and widths. They do not establish size and microstrain recovery across that whole range. Na and Cl lack scattering coefficients in the current local table, so NaCl powder intensities remain unsupported.
+- Added `POST /api/v1/xrd/calibrate` for independently fitted reference-line widths and uncertainties. It reports Caglioti coefficients, a constant Lorentzian term, covariance, correlations, angular validity and fit diagnostics. Tested coefficient recovery and rejection of ill-conditioned angular coverage on synthetic inputs.
+- Reviewed the NIST SRM 660c certificate and the opXRD CC BY 4.0 repository entry. No experimental specimen or physical instrument calibration was validated. The benchmark assumptions and data acquisition requirements are recorded in the validation documentation.
+
+### Deterministic investigation and persistence
+
+- Implemented the five deterministic roles with one bounded pass and typed evidence records. The workbench graph displays completed tool calls, numerical outputs, local uncertainties, competing broadening hypotheses and separate invariant checks. The current API returns the recorded graph after execution. Provider-backed reasoning, asynchronous streaming, cancellation and persisted runs remain on the roadmap.
+- Supabase configuration was absent from the running environment and web app. The README records the exact project, migration, URL, anon key, redirect and test-inbox requirements. Live signup, recovery, cross-user isolation and authenticated reopen require that setup.
+
+### Performance and test status
+
+- Python suite passed with **43 tests** and six dependency deprecation warnings. Next.js production build and strict TypeScript checks passed.
+- cProfile on three seeded silicon forward-and-fit workloads recorded 15.55 s cumulative elapsed time. Fitting accounted for 15.38 s and SciPy numerical derivative estimation for 12.82 s within that time. These are measurements under profiling on this host. The next optimization candidate is an analytic Jacobian verified against finite differences. Native kernels were not introduced.
+- SPECTRA remains gated on experimental validation of the integrated CRYSTAL/XRD workflow.
+
+### Browser and screenshots
+
+- Local frontend at http://127.0.0.1:3003 and API at http://127.0.0.1:8001. The same-origin proxy was checked against the new calibration-capable backend.
+- A two-test Edge run passed with software WebGL. It exercised camera drag, keyboard and pointer dock selection, both themes, theme persistence and the account route. The guest workbench test exercised silicon loading, strain controls, CIF upload, synthetic scan upload and fit, executed investigation graph, and JSON download. A first pass found an inaccessible strain slider name, which was corrected.
+- Captured `apps/web/artifacts/observatory-dark.png` and `apps/web/artifacts/observatory-light.png` from the running application.
+- The final Edge rerun passed both tests in 44.2 seconds, including frame changes for ambient motion, camera drag, reset and wheel zoom. Earlier browser attempts exposed the slider label issue and a test assertion that compared different animation phases. Both were corrected. The full guest investigation and download workflow passed on the final running build.
