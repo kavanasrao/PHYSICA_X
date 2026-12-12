@@ -24,7 +24,10 @@ services:
     startCommand: npm run start -- --hostname 0.0.0.0 --port $PORT
     healthCheckPath: /
     envVars:
-      - key: NODE_VERSION
+       - key: NODE_VERSION
         value: "24"
       - key: API_URL
-        sync: false
+        fromService:
+          type: web
+          name: physica-x-api
+          property: host
