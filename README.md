@@ -14,6 +14,39 @@ The current implemented scientific workflow focuses on **crystal geometry and po
 
 > **Project status:** Active development · Version 0.1.0 · Experimental scientific software. The live application is available at [physica-x.onrender.com](https://physica-x.onrender.com/).
 
+## Visual overview
+
+The visuals below introduce the crystal-structure and powder-diffraction concepts behind PHYSICA-X. They are **external scientific reference illustrations**, not screenshots, calculated outputs or experimental data produced by this application.
+
+<p align="center">
+  <img src="https://upload.wikimedia.org/wikipedia/commons/9/96/Diamond_animation.gif" alt="Animated rotating diamond-cubic crystal lattice" width="264" />
+  <br />
+  <em>Rotating diamond-cubic crystal structure — the same structure family as silicon.</em>
+  <br />
+  <sub>Animation: Brian0918 · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Diamond_animation.gif">Source and licence</a> · <a href="https://commons.wikimedia.org/wiki/File:Diamond_animation.ogv">Video version</a></sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/8/85/CubicF.png" alt="Calculated powder diffractogram for a face-centred cubic crystal" width="100%" />
+      <br />
+      <strong>Calculated powder diffractogram</strong>
+      <br />
+      <sub>Face-centred cubic reference · Perditax · Public domain · <a href="https://commons.wikimedia.org/wiki/File:CubicF.png">Source</a></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/8/84/Powder_XRD_schematic_diagram.png" alt="Schematic powder X-ray diffraction geometry with source, sample and detector" width="100%" />
+      <br />
+      <strong>Powder XRD geometry</strong>
+      <br />
+      <sub>Tanuj Gupta · CC BY-SA 4.0 · <a href="https://commons.wikimedia.org/wiki/File:Powder_XRD_schematic_diagram.png">Source and licence</a></sub>
+    </td>
+  </tr>
+</table>
+
+The animation and diagrams are provided for scientific context. PHYSICA-X's own interactive crystal viewer, calculated reflections, fitted scan plots and numerical results are available in the [live laboratory](https://physica-x.onrender.com/laboratory/crystal).
+
 ---
 
 ## Contents
