@@ -319,7 +319,6 @@ Copy `.env.example` as a reference. Only configure the integrations you intend t
 
 | Variable | Purpose |
 |---|---|
-| `API_URL` | Backend origin used by the frontend rewrite; set in the web service, not as an API route path. |
 | `SUPABASE_URL` | Supabase project URL for server-side session verification and project storage. |
 | `SUPABASE_ANON_KEY` | Supabase public/anon key used by the API alongside the caller's bearer token. |
 | `MAX_JOB_RUNTIME_SECONDS` | Optional bounded calculation timeout. The Render blueprint sets this to 60 seconds. |
