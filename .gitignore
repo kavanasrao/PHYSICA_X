@@ -21,3 +21,4 @@ playwright-report/
 *.egg-info/
 *.tsbuildinfo
 test-results/
+graphify-out/
