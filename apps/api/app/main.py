@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from scientific.crystallography.cif import parse_cif
 from scientific.crystallography.references import silicon
+from scientific.crystallography.structure import atomic_number
 from scientific.diffraction.fitting import fit_pattern
 from scientific.diffraction.calibration import ReferenceLine, calibrate_reference
 from scientific.diffraction.powder import reflections
@@ -131,6 +132,8 @@ def analyze(inputs: CrystalInput):
         "reciprocal_inv_A": structure.lattice.reciprocal.tolist(),
         "positions_A": structure.cart.tolist(),
         "species": list(structure.species),
+        "atomic_numbers": [atomic_number(x) for x in structure.species],
+        "fractional": structure.frac.tolist(),
         "reflections": [{**asdict(peak), "reference_two_theta": base_angles.get(peak.hkl)}
                         for peak in calculated],
         "uncertainty": None,

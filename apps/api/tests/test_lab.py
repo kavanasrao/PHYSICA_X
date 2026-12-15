@@ -75,3 +75,11 @@ def test_rejects_invalid_scans_and_anonymous_private_access():
     assert client.post("/api/v1/crystal/analyze", json={"strain_percent": 10}).status_code == 422
     assert client.get("/api/v1/projects").status_code == 401
     assert client.post("/api/v1/projects", json={"name": "Test", "snapshot": {}}).status_code == 401
+
+
+def test_site_metadata_consistent_with_cartesian_positions():
+    r = client.post("/api/v1/crystal/analyze", json={"strain_percent": 2}).json()
+    cart = np.array(r["positions_A"])
+    frac = np.array(r["fractional"])
+    np.testing.assert_allclose(frac @ np.array(r["lattice_A"]), cart, atol=1e-12)  # r = fA, strained
+    assert set(r["atomic_numbers"]) == {14} and len(r["atomic_numbers"]) == len(cart)

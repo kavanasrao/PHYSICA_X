@@ -5,29 +5,36 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 type Vec = [number, number, number];
 
-export default function Viewer({ lattice, positions, species }: { lattice: Vec[]; positions: Vec[]; species: string[] }) {
+const NAMES = "Hydrogen Helium Lithium Beryllium Boron Carbon Nitrogen Oxygen Fluorine Neon Sodium Magnesium Aluminium Silicon Phosphorus Sulfur Chlorine Argon Potassium Calcium Scandium Titanium Vanadium Chromium Manganese Iron Cobalt Nickel Copper Zinc Gallium Germanium Arsenic Selenium Bromine Krypton Rubidium Strontium Yttrium Zirconium Niobium Molybdenum Technetium Ruthenium Rhodium Palladium Silver Cadmium Indium Tin Antimony Tellurium Iodine Xenon Caesium Barium".split(" ");
+
+export default function Viewer({ lattice, positions, species, atomicNumbers, fractional }: { lattice: Vec[]; positions: Vec[]; species: string[]; atomicNumbers: number[]; fractional: Vec[] }) {
   const [picked, setPicked] = useState<number[]>([]);
   const [precision,setPrecision] = useState(5);
   const tip = useRef<HTMLDivElement>(null);
   const ray = useRef<(event: PointerEvent) => THREE.Object3D | undefined>(() => undefined);
-  const inverse = new THREE.Matrix3().set(...lattice[0], ...lattice[1], ...lattice[2]).transpose().invert();
-  function describe(i: number) {
-    const fractional = new THREE.Vector3(...positions[i]).applyMatrix3(inverse).toArray();
-    const format = (v: number[]) => v.map(x => x.toFixed(precision)).join(", ");
-    return `${species[i]} ? site ${i+1} ? xyz (${format(positions[i])}) ? ? fractional (${format(fractional)}) ? cell [0,0,0]`;
+  const hovered = useRef<THREE.Mesh | null>(null);
+  // Fractional coordinates come from the structure (r = fA); cell index is floor(f). Occupancy, CIF labels
+  // and displacement are not carried by the structure model, so they are reported as unavailable.
+  function lines(i: number) {
+    const f = fractional[i], z = atomicNumbers[i], fmt = (v: number[]) => v.map(x => x.toFixed(precision)).join(", ");
+    return [`${NAMES[z-1] ?? species[i]} (${species[i]}), Z = ${z}`, `Site ${i+1}`,
+      `X ${positions[i][0].toFixed(precision)} \u00c5`, `Y ${positions[i][1].toFixed(precision)} \u00c5`, `Z ${positions[i][2].toFixed(precision)} \u00c5`,
+      `Fractional (${fmt(f)})`, `Cell translation [${f.map(x => Math.floor(x + 1e-9)).join(", ")}]`,
+      "Occupancy / CIF label / displacement: not in structure model"];
   }
+  const describe = (i: number) => lines(i).join(" \u00b7 ");
   function select(i: number) {
     setPicked(previous => previous.includes(i) ? previous.filter(n => n !== i) : [...previous.slice(-3),i]);
   }
   const points = picked.filter(i => positions[i]).map(i => new THREE.Vector3(...positions[i]));
   let measurement = "";
-  if (points.length === 2) measurement = "Direct distance " + points[0].distanceTo(points[1]).toFixed(precision) + " ?";
+  if (points.length === 2) measurement = "Direct distance " + points[0].distanceTo(points[1]).toFixed(precision) + " \u00c5 (not minimum-image)";
   if (points.length >= 3) {
     const u = points[0].clone().sub(points[1]), v = points[2].clone().sub(points[1]);
-    if (points.length === 3 && u.lengthSq() && v.lengthSq()) measurement = "Angle " + THREE.MathUtils.radToDeg(u.angleTo(v)).toFixed(precision) + "?";
+    if (points.length === 3 && u.lengthSq() && v.lengthSq()) measurement = "Angle " + THREE.MathUtils.radToDeg(u.angleTo(v)).toFixed(precision) + "\u00b0";
     if (points.length === 4) {
       const n = u.clone().negate().cross(v), m = v.clone().cross(points[3].clone().sub(points[2]));
-      measurement = n.lengthSq() && m.lengthSq() ? "Dihedral " + THREE.MathUtils.radToDeg(Math.atan2(n.clone().cross(m).dot(v.normalize()), n.dot(m))).toFixed(precision) + "?" : "Undefined dihedral (collinear sites)";
+      measurement = n.lengthSq() && m.lengthSq() ? "Dihedral " + THREE.MathUtils.radToDeg(Math.atan2(n.clone().cross(m).dot(v.normalize()), n.dot(m))).toFixed(precision) + "\u00b0" : "Undefined dihedral (collinear sites)";
     }
   }
   const shell = useRef<HTMLDivElement>(null);
@@ -156,16 +163,18 @@ export default function Viewer({ lattice, positions, species }: { lattice: Vec[]
     draw.current();
   }, [cellVisible, lattice, positions]);
   return <div className="viewer-shell" ref={shell} onKeyDown={e => { if(e.key === "Escape") setPicked([]); }}>
-    <div ref={tip} role="tooltip" hidden style={{position:"fixed",pointerEvents:"none",zIndex:50,maxWidth:"min(280px,90vw)",padding:8,background:"var(--surface)",color:"var(--text)",fontFamily:"monospace"}}/>
+    <div ref={tip} role="tooltip" hidden style={{position:"fixed",pointerEvents:"none",zIndex:50,whiteSpace:"pre",maxWidth:"min(280px,90vw)",padding:8,background:"var(--surface)",color:"var(--text)",fontFamily:"monospace"}}/>
     <div onPointerMove={e => {
       const box = tip.current!, hit = ray.current(e.nativeEvent);
-      box.hidden = !hit || !!e.buttons;
-      if (!box.hidden && hit) {
-        box.textContent = describe(hit.userData.index);
+      const next = !e.buttons && hit instanceof THREE.Mesh ? hit : null;
+      if (hovered.current !== next) { hovered.current?.scale.setScalar(1); next?.scale.setScalar(1.6); hovered.current = next; draw.current(); }
+      box.hidden = !next;
+      if (next) {
+        box.textContent = lines(next.userData.index).join("\n");
         box.style.left = Math.max(0, Math.min(innerWidth-box.offsetWidth,e.clientX+14))+"px";
         box.style.top = Math.max(0, Math.min(innerHeight-box.offsetHeight,e.clientY+14))+"px";
       }
-    }} onPointerLeave={() => {if(tip.current) tip.current.hidden=true;}} onClick={e => {
+    }} onPointerLeave={() => {if(tip.current) tip.current.hidden=true; hovered.current?.scale.setScalar(1); hovered.current=null; draw.current();}} onClick={e => {
       const hit=ray.current(e.nativeEvent as PointerEvent); if(hit) select(hit.userData.index);
     }} ref={host} className="viewer" hidden={fallback} role="img" aria-label="Interactive three-dimensional unit cell" />
     {fallback ? <p>WebGL is unavailable. Cartesian coordinates are listed below.</p> : <>
