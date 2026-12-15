@@ -7,6 +7,7 @@ export default function Navigation() {
     <nav aria-label="Main navigation">
       <Link href="/">Observatory</Link>
       <Link href="/laboratory/crystal">Laboratory</Link>
+      <Link href="/research">Research</Link>
       <Link href="/account">Account</Link>
       <Theme />
     </nav>

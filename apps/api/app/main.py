@@ -8,10 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from scientific.crystallography.cif import parse_cif
 from scientific.crystallography.references import silicon
+from scientific.crystallography.structure import atomic_number
 from scientific.diffraction.fitting import fit_pattern
 from scientific.diffraction.calibration import ReferenceLine, calibrate_reference
 from scientific.diffraction.powder import reflections
 from .projects import router as project_router
+from .research import router as research_router
 from .investigation import Investigation, run_investigation
 
 from .limits import BodyLimit, bounded_job
@@ -20,6 +22,7 @@ app = FastAPI(title="PHYSICA-X", version="0.1.0", docs_url=None, redoc_url=None,
 app.add_middleware(BodyLimit)
 API = "/api/v1"
 app.include_router(project_router, prefix=API)
+app.include_router(research_router, prefix=API)
 Finite = Annotated[float, Field(allow_inf_nan=False)]
 Angle = Annotated[float, Field(gt=0, lt=179, allow_inf_nan=False)]
 Wavelength = Annotated[float, Field(ge=0.5, le=5, allow_inf_nan=False)]
@@ -131,6 +134,8 @@ def analyze(inputs: CrystalInput):
         "reciprocal_inv_A": structure.lattice.reciprocal.tolist(),
         "positions_A": structure.cart.tolist(),
         "species": list(structure.species),
+        "atomic_numbers": [atomic_number(x) for x in structure.species],
+        "fractional": structure.frac.tolist(),
         "reflections": [{**asdict(peak), "reference_two_theta": base_angles.get(peak.hkl)}
                         for peak in calculated],
         "uncertainty": None,

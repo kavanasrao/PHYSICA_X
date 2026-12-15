@@ -11,7 +11,7 @@ const Viewer = dynamic(() => import("./viewer"), { ssr: false, loading: () => <p
 type Vec = [number, number, number];
 type Crystal = {
   model_id: string; source: string; provenance: string; volume_A3: number;
-  lattice_A: Vec[]; reciprocal_inv_A: Vec[]; positions_A: Vec[]; species: string[];
+  lattice_A: Vec[]; reciprocal_inv_A: Vec[]; positions_A: Vec[]; species: string[]; atomic_numbers: number[]; fractional: Vec[];
   assumptions: string[]; reflections: {hkl: Vec; d: number; two_theta: number; reference_two_theta: number | null; intensity: number}[];
 };
 type Fit = {
@@ -229,7 +229,7 @@ export function Workbench({mode}: {mode?: "crystal" | "metrology"}) {
             <button type="button" aria-pressed={view === "powder"} onClick={() => setView("powder")}>Powder reflections</button>
           </div>
           {crystal && <div className="stack" hidden={view !== "cell"}>
-          <Viewer lattice={crystal.lattice_A} positions={crystal.positions_A} species={crystal.species}/>
+          <Viewer lattice={crystal.lattice_A} positions={crystal.positions_A} species={crystal.species} atomicNumbers={crystal.atomic_numbers} fractional={crystal.fractional}/>
           <div className="row"><span>{crystal.volume_A3.toFixed(4)} Å³</span><span>{computed.strain_percent}% applied strain</span></div>
           <details><summary>Cell coordinates and reciprocal basis</summary><div className="scroll">
             <p>Real basis (Å)</p>{crystal.lattice_A.map((v,i) => <div key={i}><code>{v.map(x => x.toFixed(6)).join("  ")}</code></div>)}
