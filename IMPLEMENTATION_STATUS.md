@@ -91,3 +91,9 @@ Review preview on 11 December 2026: http://127.0.0.1:3008 with the live API at h
 The eight observatory destinations now have independent URLs. Crystal and Metrology share the existing workbench implementation and expose different workflows. The legacy /lab entry remains available. The crystal viewer supports site picking, fractional coordinates from the inverse lattice matrix, and direct two-, three- and four-site measurements.
 
 Quantum, Spectra, Defect, Dimension, Inference and Knowledge each expose one parameterized foundation model with plotted samples and JSON export. Advanced models, instrument validation, a shared evidence store, periodic measurements, complete site metadata, route-backed tool tabs and deployment verification remain outstanding.
+
+## Atomic coordinate inspector (Milestone 1 slice, 2026-12-16)
+
+- **Implemented.** The crystal hover tooltip now reports element name and symbol, atomic number, site ID, Cartesian X/Y/Z (Å), fractional coordinates and unit-cell translation index. The API returns `atomic_numbers` and `fractional` (r = fA, so coordinates track strain). The hovered atom is enlarged, the tooltip is hidden on pointer leave and while dragging, and click pins the site. Corrupted unit and separator characters in the old tooltip and measurement readouts were fixed. Distances are labelled as direct, not minimum-image.
+- **Not available in the structure model:** site occupancy, CIF site label and atomic displacement. The tooltip says so rather than inventing values. Minimum-image periodic distances, supercell inspection and a dark/light tooltip check remain open.
+- **Verified.** 51 Python tests passed (new: fractional/Cartesian consistency under 2% strain). Strict TypeScript passed, production build passed, and all 10 Edge tests passed, including a new raycast-hover test.
