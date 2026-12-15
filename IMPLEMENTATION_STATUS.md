@@ -97,3 +97,27 @@ Quantum, Spectra, Defect, Dimension, Inference and Knowledge each expose one par
 - **Implemented.** The crystal hover tooltip now reports element name and symbol, atomic number, site ID, Cartesian X/Y/Z (Å), fractional coordinates and unit-cell translation index. The API returns `atomic_numbers` and `fractional` (r = fA, so coordinates track strain). The hovered atom is enlarged, the tooltip is hidden on pointer leave and while dragging, and click pins the site. Corrupted unit and separator characters in the old tooltip and measurement readouts were fixed. Distances are labelled as direct, not minimum-image.
 - **Not available in the structure model:** site occupancy, CIF site label and atomic displacement. The tooltip says so rather than inventing values. Minimum-image periodic distances, supercell inspection and a dark/light tooltip check remain open.
 - **Verified.** 51 Python tests passed (new: fractional/Cartesian consistency under 2% strain). Strict TypeScript passed, production build passed, and all 10 Edge tests passed, including a new raycast-hover test.
+
+## Phase II baseline and Milestones A–B (first slice), 2026-12-16
+
+### Baseline (what is genuinely implemented)
+- **Real engines:** CRYSTAL (lattice, CIF subset, strain, reciprocal space, powder reflections), METROLOGY/XRD (pseudo-Voigt fitting with analytical Jacobian, Caglioti calibration, TCH size/strain), the five-role deterministic CRYSTAL/XRD investigation, Supabase-conditional snapshots.
+- **Placeholder foundations (one slider, frontend-only, no backend engine):** QUANTUM, SPECTRA, DEFECT, DIMENSION, INFERENCE, KNOWLEDGE. They have routes and an analytic sample curve, not research-grade engines.
+- **Not started:** virtual SEM, wafer analysis, spin Hamiltonians, phonons, quasicrystals, generic inverse engine, jobs/cancellation, LLM adapters, notebook, benchmark centre, dataset store, Render live verification.
+
+### Milestone A — specimen data model (implemented, analytically validated)
+- `scientific/materials/specimen.py`: specimen record (material, composition, lattice, positions, T, P, strain, B, defects, datasets, strain uncertainty, provenance) and a model-dependency registry. `a(ε)=a0(1+ε)`, `V=V0(1+ε)³`, `u(V)=3V0(1+ε)²u(ε)` verified against a finite difference. Changing a parameter lists only the models that depend on it. Temperature and pressure do not flag crystal models because thermal expansion and compressibility are not modelled. Models not yet built are flagged `implemented: false`. This is a parameter record, not a validated digital twin.
+- API: `POST /api/v1/research/specimen/resolve`, `POST /api/v1/research/specimen/diff`, `GET /api/v1/research/models`.
+
+### Milestone B — Research Studio and experiment designer (first slice)
+- `scientific/design/sweep.py`: strain sweep, full-factorial grid, seeded Monte Carlo propagation of strain and wavelength uncertainty for Bragg peak position. `d=d0(1+ε)`, `2θ=2asin(λ/2d)`, `d2θ/dε=−2tanθ/(1+ε)`. Tests cover the closed form, the analytic versus numerical derivative, agreement with the lattice engine's own deformation, and Monte Carlo versus linearised propagation (3%). A sign error in my first draft (d₀/(1+ε)) was caught by a monotonicity assertion and fixed.
+- API: `POST /api/v1/research/design` (sweep, factorial, monte_carlo). `/research` page: question, specimen, properties, laboratory selection, executed investigation, stale-model display, Markdown report export, local persistence of the form.
+- **Open in B:** experimental data import, hypothesis comparison, evidence inspection, undo/redo, scenario comparison, sensitivity beyond peak position, report PDF/LaTeX. Property and laboratory selections are recorded but do not yet change what is computed.
+- **Verified:** 59 Python tests, strict TypeScript, production build, 11 Edge tests (new `research.spec.ts`). Screenshots in `apps/web/artifacts/research-*.png`.
+
+### Prioritized remaining work
+1. Milestone B remainder (data import + hypothesis comparison), then 5 (virtual XRD instrument geometry/noise/background).
+2. Milestone D/E (spin Hamiltonians, phonons) — pure numerical, independently testable.
+3. SPECTRA engine (FFT/PSD/filters), DEFECT wafer/SEM, DIMENSION Penrose/cut-and-project.
+4. Generic inverse engine, jobs, agent extension, notebook, benchmark centre.
+5. Render live verification and Supabase verification (need credentials).
